@@ -1,0 +1,1250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'">
+<meta name="description" content="Drop in a bank or credit card CSV and find recurring charges, price increases, duplicate services, and forgotten trials. Everything is parsed locally in your browser.">
+<meta property="og:title" content="Subscription Leak Finder">
+<meta property="og:description" content="Find recurring charges, price increases, duplicates, and forgotten trials in a bank or card CSV. Parsed locally in your browser, nothing is uploaded.">
+<meta property="og:type" content="website">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Subscription Leak Finder</title>
+<style>
+:root{
+  --bg:#0a111f;
+  --bg2:#0d1626;
+  --panel:#111c2e;
+  --panel2:#152238;
+  --panel3:#0c1626;
+  --line:#24344d;
+  --line2:#2e425e;
+  --text:#e8eff7;
+  --muted:#a9bed4;
+  --muted2:#8fa6bf;
+  --green:#34c47c;
+  --green-dark:#123626;
+  --green-soft:#173b2a;
+  --red:#f27878;
+  --red-soft:#3d1e24;
+  --amber:#f2b544;
+  --amber-soft:#3a2d12;
+  --blue:#6db3f2;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.55;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+}
+a{color:var(--green)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{
+  outline:2px solid var(--green);
+  outline-offset:2px;
+}
+button,[role="button"],select,input:not([type="checkbox"]){min-height:2.25rem}
+.wrap{max-width:1120px;margin:0 auto;padding:28px 18px 56px}
+h1{font-size:2rem;line-height:1.15;margin:0 0 10px;letter-spacing:-0.01em}
+h2{font-size:1.3rem;margin:0 0 8px;line-height:1.25}
+h3{font-size:1.02rem;margin:0 0 6px}
+p{margin:0 0 12px}
+.lede{font-size:1.06rem;color:var(--muted);max-width:720px}
+.privacy{
+  display:flex;gap:10px;align-items:flex-start;
+  background:var(--green-soft);border:1px solid #245c40;border-radius:var(--radius);
+  padding:12px 14px;margin:18px 0 22px;font-size:.93rem;color:#cdeeda;
+}
+.privacy strong{color:#fff}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--green);flex:none;margin-top:7px}
+.panel{
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+  padding:20px;margin:0 0 20px;
+}
+.dropzone{
+  border:2px dashed var(--line2);border-radius:var(--radius);
+  background:var(--panel3);padding:30px 20px;text-align:center;
+  transition:border-color .15s,background .15s;
+}
+.dropzone.drag{border-color:var(--green);background:var(--green-dark)}
+.dropzone p{color:var(--muted)}
+.btnrow{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
+.btn{
+  appearance:none;border:1px solid var(--line2);background:var(--panel2);color:var(--text);
+  border-radius:10px;padding:9px 16px;font-size:.95rem;font-weight:600;cursor:pointer;
+  min-height:2.5rem;display:inline-flex;align-items:center;gap:8px;text-decoration:none;
+}
+.btn:hover{border-color:var(--green)}
+.btn.primary{background:var(--green);border-color:var(--green);color:#062315}
+.btn.primary:hover{background:#45d68b}
+.btn.small{padding:5px 10px;font-size:.84rem;min-height:2.25rem;border-radius:8px}
+.btn.danger{border-color:#6e3038;color:#ffb4b4}
+.btn.active-toggle{background:var(--green-soft);border-color:var(--green);color:#cdeeda}
+.formats{font-size:.86rem;color:var(--muted2);margin-top:16px}
+.error{
+  display:none;background:var(--red-soft);border:1px solid #7a353d;border-radius:var(--radius);
+  padding:16px 18px;margin:0 0 20px;color:#ffd9d9;
+}
+.error.show{display:block}
+.error h3{color:#fff}
+.error code{background:#2a1216;padding:1px 6px;border-radius:5px;font-size:.85em}
+.detected{
+  display:none;background:var(--panel2);border:1px solid var(--line);border-radius:var(--radius);
+  padding:14px 18px;margin:0 0 20px;font-size:.93rem;
+}
+.detected.show{display:block}
+.detected dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 20px;margin:8px 0 0}
+.detected dt{color:var(--muted2);font-size:.8rem;font-weight:700}
+.detected dd{margin:0;font-weight:600;word-break:break-word}
+.sample-note{display:none;background:var(--amber-soft);border:1px solid #6b5518;border-radius:10px;padding:10px 14px;font-size:.9rem;color:#ffe9b0;margin:0 0 20px}
+.sample-note.show{display:block}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:0 0 20px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.stat .label{color:var(--muted);font-size:.88rem;font-weight:600;margin-bottom:4px}
+.stat .value{font-size:1.85rem;font-weight:800;line-height:1.1}
+.stat .sub{color:var(--muted2);font-size:.86rem;margin-top:5px}
+.stat.savings .value{color:var(--green)}
+.leaks{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.leak{
+  background:var(--panel3);border:1px solid var(--line);border-radius:12px;padding:16px;
+}
+.leak .top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.leak .kind{font-size:.78rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--amber)}
+.leak .kind.red{color:var(--red)}
+.leak .kind.green{color:var(--green)}
+.leak .impact{font-weight:800;font-size:1.05rem;white-space:nowrap}
+.leak .impact small{display:block;font-weight:600;color:var(--muted2);font-size:.74rem;text-align:right}
+.leak p{color:var(--muted);font-size:.92rem;margin:6px 0 0}
+.empty-note{color:var(--muted);background:var(--panel3);border:1px solid var(--line);border-radius:12px;padding:16px}
+.chartbox{background:var(--panel3);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:hidden}
+.chartbox svg{width:100%;height:auto;display:block}
+.chart-legend{color:var(--muted2);font-size:.86rem;margin-top:8px}
+.table-tools{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.checkline{display:inline-flex;gap:9px;align-items:center;min-height:2.5rem;cursor:pointer;font-size:.93rem;color:var(--muted)}
+.checkline input{width:20px;height:20px;accent-color:var(--green)}
+.searchbox{
+  background:var(--panel3);border:1px solid var(--line2);color:var(--text);border-radius:9px;
+  padding:8px 12px;font-size:.93rem;min-width:210px;
+}
+.tablewrap{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+thead th{background:var(--panel2);text-align:left;padding:0;border-bottom:1px solid var(--line)}
+thead th button{
+  background:none;border:0;color:var(--muted);font:inherit;font-weight:700;font-size:.82rem;
+  padding:11px 10px;cursor:pointer;width:100%;text-align:left;min-height:2.75rem;white-space:nowrap;
+}
+thead th button:hover{color:#fff}
+thead th[aria-sort="ascending"] button,thead th[aria-sort="descending"] button{color:var(--green)}
+tbody td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr.mainrow:hover{background:#13203a}
+tbody tr.excluded-row{opacity:.62}
+.merchant-name{font-weight:700}
+.merchant-raw{color:var(--muted2);font-size:.8rem;word-break:break-word}
+.money{font-variant-numeric:tabular-nums;white-space:nowrap}
+.flag{
+  display:inline-block;font-size:.74rem;font-weight:700;border-radius:999px;padding:2px 8px;margin:0 4px 4px 0;
+  background:var(--amber-soft);color:#ffd97a;border:1px solid #6b5518;white-space:nowrap;
+}
+.flag.red{background:var(--red-soft);color:#ffb4b4;border-color:#7a353d}
+.flag.green{background:var(--green-soft);color:#a9eac6;border-color:#245c40}
+.flag.grey{background:var(--panel2);color:var(--muted);border-color:var(--line2)}
+.detailrow td{background:var(--panel3);padding:14px}
+.detailrow h4{margin:0 0 8px;font-size:.9rem}
+.history{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:5px 18px;font-size:.88rem}
+.history li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:4px 0}
+.history .raw{display:block;color:var(--muted2);font-size:.76rem;word-break:break-word}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:9px;overflow:hidden}
+.seg button{
+  background:var(--panel3);color:var(--muted);border:0;border-right:1px solid var(--line2);
+  padding:6px 10px;font-size:.82rem;font-weight:700;cursor:pointer;min-height:2.25rem;
+}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--green);color:#062315}
+.seg button[aria-pressed="true"].cancel-on{background:var(--red);color:#2b0a0a}
+.seg button[aria-pressed="true"].keep-on{background:var(--green);color:#062315}
+.summary-box{
+  background:var(--panel3);border:1px solid var(--line);border-radius:12px;padding:16px;
+}
+.summary-box textarea{
+  width:100%;min-height:150px;background:var(--bg2);color:var(--text);border:1px solid var(--line2);
+  border-radius:9px;padding:12px;font:inherit;font-size:.88rem;resize:vertical;
+}
+.copy-status{color:var(--green);font-size:.9rem;font-weight:600;margin-left:10px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.cols ul{margin:0;padding-left:20px;color:var(--muted)}
+.cols li{margin-bottom:7px}
+.cols p{color:var(--muted)}
+footer{border-top:1px solid var(--line);margin-top:34px;padding-top:20px;color:var(--muted2);font-size:.9rem}
+footer nav{display:flex;flex-wrap:wrap;gap:8px 22px;margin-bottom:10px}
+footer a{padding:6px 0;display:inline-block;min-height:2rem}
+.hidden{display:none !important}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.file-input{display:none !important}
+@media (max-width:820px){
+  .cols{grid-template-columns:1fr}
+  h1{font-size:1.65rem}
+  .col-next,.col-count{display:none}
+  thead th button{padding:10px 7px}
+  tbody td{padding:10px 7px}
+  table{font-size:.86rem}
+  .wrap{padding:20px 12px 48px}
+  .panel{padding:16px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *{transition:none !important}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Subscription Leak Finder</h1>
+  <p class="lede">Drop in a bank or credit card CSV export. This tool groups your recurring charges, spots price increases, duplicate services, and trials that quietly converted, and adds up what they cost you per year.</p>
+  <div class="privacy">
+    <span class="dot" aria-hidden="true"></span>
+    <p style="margin:0"><strong>Your file never leaves this page.</strong> Parsing happens locally in your browser. A Content Security Policy on this page (default-src 'none') blocks all network requests, so the browser itself enforces that nothing can be uploaded or sent anywhere. Close the tab and the data is gone.</p>
+  </div>
+</header>
+
+<section class="panel" aria-labelledby="load-heading">
+  <h2 id="load-heading" class="sr-only">Load a statement file</h2>
+  <div class="dropzone" id="dropzone">
+    <p style="font-size:1.05rem;color:var(--text);font-weight:700;margin-bottom:4px">Drag and drop your CSV here</p>
+    <p>Exports from Chase, Bank of America, Capital One, Amex, and most other banks work. Comma, semicolon, and tab separated files are all detected automatically.</p>
+    <div class="btnrow">
+      <button type="button" class="btn primary" id="pickBtn">Choose a CSV file</button>
+      <button type="button" class="btn" id="sampleBtn">Load sample data</button>
+      <button type="button" class="btn danger hidden" id="clearBtn">Clear results</button>
+    </div>
+    <input type="file" id="fileInput" accept=".csv,.tsv,.txt,text/csv" class="file-input" tabindex="-1" aria-hidden="true">
+    <p class="formats">Expected columns: a date, a description or merchant, and an amount. Split debit and credit columns are handled too. Amounts with $, commas, or (parentheses) for negatives are fine.</p>
+  </div>
+</section>
+
+<div class="sample-note" id="sampleNote" role="status">You are looking at <strong>sample data</strong>: a fake 12 month statement with planted leaks, including a Netflix price increase, overlapping streaming services, an Audible trial that converted, an annual Amazon Prime charge, and a gym membership. It is not your data.</div>
+
+<div class="error" id="errorBox" role="alert">
+  <h3 id="errorTitle">That file could not be read</h3>
+  <p id="errorText"></p>
+  <p style="margin-bottom:0">The file needs a header row with at least a date column (for example <code>Date</code> or <code>Transaction Date</code>), a description column (<code>Description</code>, <code>Merchant</code>, or <code>Name</code>), and an amount column (<code>Amount</code>, or separate <code>Debit</code> and <code>Credit</code> columns). Re-export from your bank as CSV and try again.</p>
+</div>
+
+<div class="detected" id="detectedBox" aria-live="polite">
+  <strong>File read successfully.</strong> <span style="color:var(--muted)">Check that the right columns were picked before trusting the results.</span>
+  <dl>
+    <div><dt>File</dt><dd id="dFile">-</dd></div>
+    <div><dt>Columns used</dt><dd id="dCols">-</dd></div>
+    <div><dt>Date range</dt><dd id="dRange">-</dd></div>
+    <div><dt>Transactions</dt><dd id="dCount">-</dd></div>
+    <div><dt>Recurring groups found</dt><dd id="dGroups">-</dd></div>
+  </dl>
+</div>
+
+<main id="results" class="hidden">
+
+  <section aria-labelledby="headline-heading">
+    <h2 id="headline-heading" class="sr-only">Your recurring cost</h2>
+    <div class="stats">
+      <div class="stat">
+        <div class="label">Recurring cost per month</div>
+        <div class="value" id="statMonthly">$0</div>
+        <div class="sub" id="statMonthlySub">Across active subscriptions</div>
+      </div>
+      <div class="stat">
+        <div class="label">Recurring cost per year</div>
+        <div class="value" id="statYearly">$0</div>
+        <div class="sub">If nothing changes for 12 months</div>
+      </div>
+      <div class="stat">
+        <div class="label">Active subscriptions</div>
+        <div class="value" id="statCount">0</div>
+        <div class="sub" id="statCountSub">Merchants billing on a repeating cycle</div>
+      </div>
+      <div class="stat savings">
+        <div class="label">Potential savings from leaks</div>
+        <div class="value" id="statSavings">$0/yr</div>
+        <div class="sub">If the flagged items below were cancelled or fixed</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="leaks-heading">
+    <h2 id="leaks-heading">Leak report</h2>
+    <p style="color:var(--muted)">Ranked by yearly dollar impact. A flag is a prompt to review, not proof of waste. Only you know whether you still use a service.</p>
+    <div class="leaks" id="leakCards"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="chart-heading">
+    <h2 id="chart-heading">Recurring spend by month</h2>
+    <p style="color:var(--muted)">What your detected recurring charges actually billed each month. A rising trend usually means new subscriptions stacking up or prices creeping.</p>
+    <div class="chartbox">
+      <div id="chartSvg"></div>
+      <p class="chart-legend" id="chartLegend"></p>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="table-heading">
+    <h2 id="table-heading">All recurring merchants</h2>
+    <p style="color:var(--muted)">Select a row to see every charge. Toggle a merchant out if it is not a subscription, for example a utility or a loan payment, and the totals above update. Mark each one keep or cancel to build your savings plan.</p>
+    <div class="table-tools">
+      <label class="checkline"><input type="checkbox" id="showExcluded"> Show excluded items (groceries, gas, restaurants, transfers, payroll)</label>
+      <input type="search" class="searchbox" id="searchBox" placeholder="Filter by merchant" aria-label="Filter by merchant">
+    </div>
+    <div class="tablewrap">
+      <table id="subTable">
+        <thead>
+          <tr>
+            <th scope="col" data-sort="name"><button type="button" data-sortbtn="name">Merchant</button></th>
+            <th scope="col" data-sort="category"><button type="button" data-sortbtn="category">Category</button></th>
+            <th scope="col" data-sort="cadence"><button type="button" data-sortbtn="cadence">Cadence</button></th>
+            <th scope="col" data-sort="amount"><button type="button" data-sortbtn="amount">Amount</button></th>
+            <th scope="col" data-sort="monthly"><button type="button" data-sortbtn="monthly">Per month</button></th>
+            <th scope="col" data-sort="yearly"><button type="button" data-sortbtn="yearly">Per year</button></th>
+            <th scope="col" data-sort="last"><button type="button" data-sortbtn="last">Last charge</button></th>
+            <th scope="col" class="col-next" data-sort="next"><button type="button" data-sortbtn="next">Next expected</button></th>
+            <th scope="col" class="col-count" data-sort="count"><button type="button" data-sortbtn="count">Charges</button></th>
+            <th scope="col"><button type="button" disabled style="cursor:default">Flags and decision</button></th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+    <p id="tableEmpty" class="empty-note hidden" style="margin-top:12px">No merchants match the current filter.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="plan-heading">
+    <h2 id="plan-heading">Your keep and cancel plan</h2>
+    <p style="color:var(--muted)">Marking subscriptions as cancel in the table builds this summary. Nothing is saved anywhere, so copy it before you close the tab.</p>
+    <div class="stats" style="margin-bottom:14px">
+      <div class="stat"><div class="label">Marked cancel</div><div class="value" id="planCancelCount">0</div><div class="sub">Subscriptions to cut</div></div>
+      <div class="stat savings"><div class="label">Savings from your plan</div><div class="value" id="planCancelSave">$0/yr</div><div class="sub" id="planCancelSaveSub">$0 per month</div></div>
+      <div class="stat"><div class="label">Still undecided</div><div class="value" id="planUndecided">0</div><div class="sub">Worth a decision either way</div></div>
+    </div>
+    <div class="summary-box">
+      <label for="summaryText" style="font-weight:700;display:block;margin-bottom:8px">Copyable summary</label>
+      <textarea id="summaryText" readonly></textarea>
+      <div style="margin-top:10px">
+        <button type="button" class="btn primary" id="copyBtn">Copy summary</button>
+        <span class="copy-status" id="copyStatus" role="status"></span>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<section class="panel" aria-labelledby="how-heading">
+  <h2 id="how-heading">How it works and its limits</h2>
+  <div class="cols">
+    <div>
+      <h3>How detection works</h3>
+      <ul>
+        <li>Merchant names are cleaned up first. Transaction codes, store numbers, city names, and prefixes like ACH or POS are stripped, so NETFLIX.COM, Netflix, and NFLX*8841 group into one merchant.</li>
+        <li>Charges for each merchant are lined up by date. The gaps between charges set the cadence: about 7 days is weekly, 28 to 35 days is monthly, about 90 is quarterly, about 365 is annual.</li>
+        <li>A merchant needs at least 2 charges to count as recurring. A single charge in a long file is flagged as a possible annual subscription, since yearly plans bill once.</li>
+        <li>Price increases compare the latest charge against your earlier charges for the same merchant. Trials are flagged when a first charge of $0 or a couple of dollars jumps to a full price charge.</li>
+        <li>Groceries, gas, restaurants, transfers, payments, and payroll are kept out of the headline totals because they repeat without being subscriptions. You can view them and toggle any merchant in or out.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Limits worth knowing</h3>
+      <ul>
+        <li>Short files miss things. A 3 month export cannot show an annual charge from 8 months ago, and cadence guesses get weaker with fewer charges.</li>
+        <li>This tool sees charges, not usage. It cannot know whether you watch a streaming service or use a gym. Flags that mention a service you may not use are review prompts, never a claim that you do not use it.</li>
+        <li>Amounts are taken exactly as your bank exported them. Refunds, credits, and split payments can distort a merchant's average.</li>
+        <li>Two services in the same category, like two streaming plans, are flagged as overlapping. Plenty of people want both. The flag just makes sure the overlap is a choice, not an accident.</li>
+        <li>This is an organizational tool, not financial advice. Whether a subscription is worth its price is your call.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <nav aria-label="More tools by Dylan Quick">
+    <a href="https://dylanquick.github.io/prop-eval-simulator/">Prop Eval Simulator</a>
+    <a href="https://dylanquick.github.io/trade-journal-analyzer/">Trade Journal Analyzer</a>
+    <a href="https://dylanquick.github.io/">Portfolio and all projects</a>
+  </nav>
+  <p style="margin:0">Built by Dylan Quick. Runs entirely in your browser, no uploads, no accounts, no tracking.</p>
+</footer>
+
+</div>
+<script>
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+
+/* ---------- Known subscription merchants ---------- */
+var DICTIONARY = [
+  ["NETFLIX","Netflix","Streaming"],["NFLX","Netflix","Streaming"],
+  ["HULU","Hulu","Streaming"],["DISNEY","Disney Plus","Streaming"],
+  ["HBO","HBO Max","Streaming"],["MAX.COM","HBO Max","Streaming"],
+  ["PEACOCK","Peacock","Streaming"],["PARAMOUNT","Paramount Plus","Streaming"],
+  ["APPLE TV","Apple TV Plus","Streaming"],["YOUTUBE PREMIUM","YouTube Premium","Streaming"],
+  ["YOUTUBE TV","YouTube TV","Streaming"],["SLING","Sling TV","Streaming"],
+  ["FUBO","Fubo","Streaming"],["CRUNCHYROLL","Crunchyroll","Streaming"],
+  ["ESPN","ESPN Plus","Streaming"],["DAZN","DAZN","Streaming"],
+  ["SPOTIFY","Spotify","Music"],["APPLE MUSIC","Apple Music","Music"],
+  ["PANDORA","Pandora","Music"],["TIDAL","Tidal","Music"],
+  ["SIRIUS","SiriusXM","Music"],["AUDIBLE","Audible","Audiobooks"],
+  ["AMAZON PRIME","Amazon Prime","Shopping"],["AMZN PRIME","Amazon Prime","Shopping"],
+  ["PRIME VIDEO","Prime Video","Streaming"],["KINDLE","Kindle Unlimited","Reading"],
+  ["ADOBE","Adobe","Software"],["MICROSOFT","Microsoft 365","Software"],
+  ["MSFT","Microsoft 365","Software"],["OFFICE 365","Microsoft 365","Software"],
+  ["GOOGLE ONE","Google One","Cloud Storage"],["ICLOUD","iCloud Plus","Cloud Storage"],
+  ["DROPBOX","Dropbox","Cloud Storage"],["EVERNOTE","Evernote","Software"],
+  ["NOTION","Notion","Software"],["OPENAI","ChatGPT","Software"],
+  ["CHATGPT","ChatGPT","Software"],["ANTHROPIC","Claude","Software"],
+  ["GITHUB","GitHub","Software"],["FIGMA","Figma","Software"],
+  ["CANVA","Canva","Software"],["ZOOM","Zoom","Software"],
+  ["SLACK","Slack","Software"],["GRAMMARLY","Grammarly","Software"],
+  ["1PASSWORD","1Password","Software"],["LASTPASS","LastPass","Software"],
+  ["NORDVPN","NordVPN","Software"],["EXPRESSVPN","ExpressVPN","Software"],
+  ["PLANET FITNESS","Planet Fitness","Fitness"],["LA FITNESS","LA Fitness","Fitness"],
+  ["EQUINOX","Equinox","Fitness"],["ANYTIME FITNESS","Anytime Fitness","Fitness"],
+  ["24 HOUR FITNESS","24 Hour Fitness","Fitness"],["PELOTON","Peloton","Fitness"],
+  ["STRAVA","Strava","Fitness"],["MYFITNESSPAL","MyFitnessPal","Fitness"],
+  ["NYTIMES","New York Times","News"],["NY TIMES","New York Times","News"],
+  ["NEW YORK TIMES","New York Times","News"],["WASHINGTON POST","Washington Post","News"],
+  ["WALL STREET JOURNAL","Wall Street Journal","News"],["WSJ","Wall Street Journal","News"],
+  ["THE ATHLETIC","The Athletic","News"],["SUBSTACK","Substack","News"],
+  ["XBOX","Xbox Game Pass","Gaming"],["PLAYSTATION","PlayStation Plus","Gaming"],
+  ["PSN","PlayStation Plus","Gaming"],["NINTENDO","Nintendo Switch Online","Gaming"],
+  ["STEAM","Steam","Gaming"],["EA PLAY","EA Play","Gaming"],
+  ["HELLOFRESH","HelloFresh","Meal Kits"],["BLUE APRON","Blue Apron","Meal Kits"],
+  ["FACTOR","Factor Meals","Meal Kits"],["BARKBOX","BarkBox","Pets"],
+  ["CHEWY","Chewy Autoship","Pets"],["DOLLAR SHAVE","Dollar Shave Club","Personal Care"],
+  ["HIMS","Hims","Health"],["CEREBRAL","Cerebral","Health"],
+  ["BETTERHELP","BetterHelp","Health"],["HEADSPACE","Headspace","Health"],
+  ["CALM","Calm","Health"],["DUOLINGO","Duolingo","Education"],
+  ["LINKEDIN","LinkedIn Premium","Career"],["INDEED","Indeed","Career"],
+  ["PATREON","Patreon","Creators"],["ONLYFANS","OnlyFans","Creators"],
+  ["TWITCH","Twitch","Streaming"],["DISCORD","Discord Nitro","Gaming"],
+  ["REDDIT","Reddit Premium","Social"],["X PREMIUM","X Premium","Social"]
+];
+function dictLookup(upper){
+  for (var i=0;i<DICTIONARY.length;i++){
+    if (upper.indexOf(DICTIONARY[i][0]) !== -1) return { name: DICTIONARY[i][1], category: DICTIONARY[i][2] };
+  }
+  return null;
+}
+
+/* ---------- Exclusion heuristics ---------- */
+var EXCLUDE_RULES = [
+  { re: /WALMART|TARGET|KROGER|TRADER JOE|WHOLE FOODS|ALDI|COSTCO|PUBLIX|SAFEWAY|HEB |GROCERY|SUPERMARKET|SAMS CLUB|DOLLAR GENERAL|DOLLAR TREE|CVS|WALGREENS/, reason: "Groceries and retail" },
+  { re: /SHELL OIL|EXXON|CHEVRON|BP OIL|GAS STATION|FUEL|CIRCLE K|MARATHON PETRO|SPEEDWAY|RACETRAC|VALERO/, reason: "Gas and fuel" },
+  { re: /MCDONALD|CHIPOTLE|STARBUCKS|DOORDASH|UBER EATS|GRUBHUB|CHICK-FIL|TACO BELL|WENDY|BURGER KING|SUBWAY|DOMINO|PIZZA HUT|RESTAURANT|DINER|CAFE |COFFEE/, reason: "Restaurants and food" },
+  { re: /PAYMENT|THANK YOU|AUTOPAY|ONLINE PAYMENT|BILL PAY/, reason: "Payments" },
+  { re: /TRANSFER|ZELLE|VENMO|CASH APP|WIRE|ATM |WITHDRAWAL/, reason: "Transfers and cash" },
+  { re: /PAYROLL|DIRECT DEP|DEPOSIT|SALARY|ACH CREDIT|INTEREST PAID|REFUND/, reason: "Income and deposits" }
+];
+function exclusionFor(upper, catCol){
+  var c = (catCol || "").toUpperCase();
+  if (/GROCER|DINING|RESTAURANT|GAS|FUEL|TRANSFER|PAYMENT|PAYROLL|ATM/.test(c)) return "Flagged by file category";
+  for (var i=0;i<EXCLUDE_RULES.length;i++){
+    if (EXCLUDE_RULES[i].re.test(upper)) return EXCLUDE_RULES[i].reason;
+  }
+  return null;
+}
+
+/* ---------- Merchant normalization ---------- */
+function normalizeMerchant(raw){
+  var upper = (raw || "").toUpperCase();
+  var hit = dictLookup(upper);
+  if (hit) return { key: hit.name.toUpperCase(), name: hit.name, category: hit.category, known: true };
+  var s = " " + upper + " ";
+  s = s.replace(/\b(ACH|POS|DEBIT|CREDIT|CHECKCARD|PURCHASE|RECURRING|AUTOPAY|PREAUTH|SQ|TST|SP|DD|PYMT|PMT|WEB|ONLINE|BILL)\b/g, " ");
+  s = s.replace(/[*#]\s*\d+/g, " ");
+  s = s.replace(/\b\d{3,}\b/g, " ");
+  s = s.replace(/\b(INC|LLC|LTD|CORP|CO)\b/g, " ");
+  s = s.replace(/\.COM|\.NET|\.IO|WWW\.|HTTPS?:/g, " ");
+  s = s.replace(/\b(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY)\b\s*$/g, " ");
+  s = s.replace(/[^A-Z0-9 ]/g, " ");
+  s = s.replace(/\s+/g, " ").trim();
+  s = s.replace(/\s+\d+$/g, "").trim();
+  if (!s) s = upper.replace(/[^A-Z0-9 ]/g, " ").replace(/\s+/g, " ").trim().slice(0, 30) || "UNKNOWN MERCHANT";
+  var words = s.split(" ");
+  var name = words.map(function(w){ return w.length <= 2 ? w : w.charAt(0) + w.slice(1).toLowerCase(); }).join(" ");
+  return { key: s, name: name, category: "Other", known: false };
+}
+
+/* ---------- CSV parsing ---------- */
+function sniffDelimiter(text){
+  var lines = text.split(/\r?\n/).filter(function(l){ return l.trim().length > 0; }).slice(0, 5);
+  var counts = { ",": 0, ";": 0, "\t": 0 };
+  lines.forEach(function(line){
+    var inQ = false;
+    for (var i=0;i<line.length;i++){
+      var ch = line.charAt(i);
+      if (ch === '"') inQ = !inQ;
+      else if (!inQ && counts.hasOwnProperty(ch)) counts[ch]++;
+    }
+  });
+  var best = ",", bestN = -1;
+  for (var k in counts){ if (counts[k] > bestN){ bestN = counts[k]; best = k; } }
+  return best;
+}
+function parseCSV(text, delim){
+  var rows = [], row = [], field = "", inQ = false, i, ch;
+  for (i=0;i<text.length;i++){
+    ch = text.charAt(i);
+    if (inQ){
+      if (ch === '"'){
+        if (text.charAt(i+1) === '"'){ field += '"'; i++; }
+        else inQ = false;
+      } else field += ch;
+    } else if (ch === '"'){ inQ = true; }
+    else if (ch === delim){ row.push(field); field = ""; }
+    else if (ch === "\n"){ row.push(field); field = ""; rows.push(row); row = []; }
+    else if (ch === "\r"){ /* skip */ }
+    else field += ch;
+  }
+  if (field.length || row.length){ row.push(field); rows.push(row); }
+  return rows.filter(function(r){ return r.join("").trim().length > 0; });
+}
+function parseAmountValue(str){
+  if (str === null || str === undefined) return null;
+  var s = String(str).trim();
+  if (!s) return null;
+  var neg = false;
+  if (/^\(.*\)$/.test(s)){ neg = true; s = s.slice(1, -1); }
+  s = s.replace(/[$,\s]/g, "").replace(/CR$/i, "").replace(/DR$/i, "");
+  if (s.charAt(0) === "-"){ neg = true; s = s.slice(1); }
+  if (s.charAt(s.length-1) === "-"){ neg = true; s = s.slice(0, -1); }
+  if (!/^\d*\.?\d+$/.test(s)) return null;
+  var v = parseFloat(s);
+  return neg ? -v : v;
+}
+function parseDateValue(str){
+  if (!str) return null;
+  var s = String(str).trim();
+  var m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return new Date(+m[1], +m[2]-1, +m[3]);
+  m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+  if (m){
+    var y = +m[3]; if (y < 100) y += 2000;
+    return new Date(y, +m[1]-1, +m[2]);
+  }
+  var t = Date.parse(s);
+  if (!isNaN(t)){ var d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  return null;
+}
+var DATE_HEADERS = ["date","transaction date","trans date","posting date","posted date","post date","activity date","value date"];
+var DESC_HEADERS = ["description","merchant","name","payee","transaction","details","detail","memo","narrative","particulars","vendor"];
+var AMOUNT_HEADERS = ["amount","charge","value","total","transaction amount","amt"];
+var DEBIT_HEADERS = ["debit","debits","withdrawal","withdrawals","money out","amount debited","paid out"];
+var CREDIT_HEADERS = ["credit","credits","deposit","deposits","money in","amount credited","paid in"];
+var CAT_HEADERS = ["category","type","transaction type","class"];
+function findCol(headers, list){
+  for (var i=0;i<headers.length;i++){
+    if (list.indexOf(headers[i]) !== -1) return i;
+  }
+  for (var j=0;j<headers.length;j++){
+    for (var k=0;k<list.length;k++){
+      if (headers[j].indexOf(list[k]) !== -1) return j;
+    }
+  }
+  return -1;
+}
+function detectColumns(headers){
+  var h = headers.map(function(x){ return String(x || "").trim().toLowerCase(); });
+  var date = findCol(h, DATE_HEADERS);
+  var desc = findCol(h, DESC_HEADERS);
+  var amount = findCol(h, AMOUNT_HEADERS);
+  var debit = findCol(h, DEBIT_HEADERS);
+  var credit = findCol(h, CREDIT_HEADERS);
+  var cat = findCol(h, CAT_HEADERS);
+  if (date === -1 || desc === -1) return null;
+  if (amount === -1 && debit === -1) return null;
+  if (debit !== -1 && amount === debit) amount = -1;
+  return { date: date, desc: desc, amount: amount, debit: debit, credit: credit, cat: cat, headers: headers };
+}
+</script>
+<script>
+"use strict";
+/* ---------- Analysis ---------- */
+var state = {
+  groups: [], fileMin: null, fileMax: null, txnCount: 0,
+  decisions: {}, includeOverride: {}, expanded: {},
+  sortKey: "yearly", sortDir: -1, isSample: false
+};
+function fmtMoney(v){
+  var sign = v < 0 ? "-" : "";
+  var a = Math.abs(v);
+  var s = a >= 1000 ? a.toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:0}) : a.toFixed(2);
+  return sign + "$" + s;
+}
+function fmtDate(d){
+  if (!d) return "-";
+  return d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
+}
+function median(arr){
+  if (!arr.length) return 0;
+  var s = arr.slice().sort(function(a,b){ return a-b; });
+  var mid = Math.floor(s.length/2);
+  return s.length % 2 ? s[mid] : (s[mid-1]+s[mid])/2;
+}
+function cadenceFromInterval(days){
+  if (days >= 5 && days <= 9) return { label:"Weekly", days:7, perYear:52 };
+  if (days >= 11 && days <= 17) return { label:"Every 2 weeks", days:14, perYear:26 };
+  if (days >= 24 && days <= 37) return { label:"Monthly", days:30, perYear:12 };
+  if (days >= 55 && days <= 70) return { label:"Every 2 months", days:61, perYear:6 };
+  if (days >= 80 && days <= 100) return { label:"Quarterly", days:91, perYear:4 };
+  if (days >= 165 && days <= 200) return { label:"Every 6 months", days:182, perYear:2 };
+  if (days >= 330 && days <= 400) return { label:"Annual", days:365, perYear:1 };
+  return null;
+}
+function analyzeGroup(g, fileMin, fileMax){
+  g.charges.sort(function(a,b){ return a.date - b.date; });
+  var n = g.charges.length;
+  g.count = n;
+  g.firstDate = g.charges[0].date;
+  g.lastDate = g.charges[n-1].date;
+  g.latestAmount = g.charges[n-1].amount;
+  g.amounts = g.charges.map(function(c){ return c.amount; });
+  g.medianAmount = median(g.amounts);
+  g.totalCharged = g.amounts.reduce(function(a,b){ return a+b; }, 0);
+  var intervals = [];
+  for (var i=1;i<n;i++) intervals.push(Math.round((g.charges[i].date - g.charges[i-1].date)/86400000));
+  g.intervals = intervals;
+  g.flags = [];
+  var spanDays = Math.max(1, Math.round((fileMax - fileMin)/86400000));
+
+  if (n === 1){
+    g.cadence = "Possible annual";
+    g.cadenceDays = 365; g.perYear = 1;
+    g.monthlyEq = g.latestAmount/12;
+    g.possibleAnnual = true;
+    g.flags.push({ type:"info", label:"Possible annual", detail:"Only one charge in this file. Yearly plans bill once, so check whether this renews." });
+  } else {
+    var medInt = median(intervals);
+    var cad = cadenceFromInterval(medInt);
+    var spread = intervals.length ? (Math.max.apply(null,intervals) - Math.min.apply(null,intervals)) : 0;
+    if (cad && spread <= Math.max(12, medInt*0.5)){
+      g.cadence = cad.label; g.cadenceDays = cad.days; g.perYear = cad.perYear;
+      g.monthlyEq = g.latestAmount * cad.perYear / 12;
+    } else {
+      g.cadence = "Irregular"; g.cadenceDays = medInt || 30; g.perYear = 12;
+      var monthsCovered = Math.max(1, (g.lastDate - g.firstDate)/86400000/30.44 + 1);
+      g.monthlyEq = g.totalCharged / monthsCovered;
+    }
+  }
+  g.yearly = g.monthlyEq * 12;
+  g.nextExpected = new Date(g.lastDate.getTime() + (g.cadenceDays || 30)*86400000);
+
+  /* Varying amounts suggest a bill, not a flat subscription */
+  if (n >= 3 && g.medianAmount > 0){
+    var variation = (Math.max.apply(null,g.amounts) - Math.min.apply(null,g.amounts)) / g.medianAmount;
+    if (variation > 0.35 && g.cadence !== "Irregular"){
+      g.flags.push({ type:"info", label:"Varying amounts", detail:"Charges for this merchant move around a lot, which looks more like a usage bill than a flat subscription." });
+      g.isBill = true;
+    }
+    if (variation > 0.35 && g.cadence === "Irregular") g.isBill = true;
+  }
+
+  /* Ended: no charge for well past one cycle, relative to the end of the file */
+  var daysSinceLast = Math.round((fileMax - g.lastDate)/86400000);
+  g.ended = false;
+  if (n >= 2 && g.cadence !== "Possible annual" && daysSinceLast > (g.cadenceDays*1.8 + 12)){
+    g.ended = true;
+    g.flags.push({ type:"grey", label:"Stopped billing", detail:"Last charged " + fmtDate(g.lastDate) + ", about " + daysSinceLast + " days before this file ends. It may have ended, been cancelled, or moved to another card." });
+  }
+
+  /* Price increase: latest charge vs the median of earlier charges */
+  if (n >= 3){
+    var earlier = median(g.amounts.slice(0, n-1));
+    var diff = g.latestAmount - earlier;
+    if (earlier > 0 && diff >= 0.5 && diff/earlier >= 0.03){
+      var pct = Math.round(diff/earlier*100);
+      var impact = diff * (g.perYear || 12);
+      g.flags.push({ type:"leak", kind:"Price increase", impact: impact,
+        label:"Price increased",
+        detail: g.name + " went from " + fmtMoney(earlier) + " to " + fmtMoney(g.latestAmount) + ", up " + pct + "%. That adds about " + fmtMoney(impact) + " per year if the new price sticks." });
+    } else if (earlier > 0 && diff <= -0.5 && -diff/earlier >= 0.03){
+      g.flags.push({ type:"info", label:"Price dropped", detail:"Latest charge is lower than your earlier charges for this merchant." });
+    }
+  }
+
+  /* Forgotten trial: tiny or free first charge, then a full price jump */
+  if (n >= 2){
+    var first = g.amounts[0], second = g.amounts[1];
+    if (first <= 2 && second >= 7 && second > first*3){
+      g.flags.push({ type:"leak", kind:"Trial converted", impact: g.yearly,
+        label:"Trial that converted",
+        detail: g.name + " started at " + fmtMoney(first) + " on " + fmtDate(g.firstDate) + ", then jumped to " + fmtMoney(second) + ". Trials that convert quietly are easy to forget. Review whether you meant to keep it." });
+    }
+  }
+  /* Recently started: a review prompt, not an accusation */
+  if (n >= 2 && !g.ended){
+    var startedAgo = Math.round((fileMax - g.firstDate)/86400000);
+    if (startedAgo <= 62 && spanDays > 120){
+      var alreadyTrial = g.flags.some(function(f){ return f.kind === "Trial converted"; });
+      if (!alreadyTrial){
+        g.flags.push({ type:"leak", kind:"Recently started", impact: g.yearly,
+          label:"Recently started",
+          detail: g.name + " started billing " + fmtDate(g.firstDate) + ", within the last two months of this file. New recurring charges are worth a quick check that the signup was intentional." });
+      }
+    }
+  }
+
+  /* A trial jump also looks like a price increase. Keep only the trial flag. */
+  var hasTrial = g.flags.some(function(f){ return f.kind === "Trial converted"; });
+  if (hasTrial) g.flags = g.flags.filter(function(f){ return f.kind !== "Price increase"; });
+
+  /* Same merchant billed twice inside one cycle */
+  if (n >= 3 && g.cadenceDays >= 28){
+    for (var j=1;j<intervals.length;j++){
+      if (intervals[j] > 0 && intervals[j] <= 10){
+        g.flags.push({ type:"leak", kind:"Double billing", impact: g.latestAmount * (g.perYear || 12) / 2,
+          label:"Billed twice in one cycle",
+          detail: g.name + " charged twice within " + intervals[j] + " days. That can be a plan change or a billing catch-up, but it is worth checking against the service's own billing page." });
+        break;
+      }
+    }
+  }
+  return g;
+}
+function buildGroups(txns, fileMin, fileMax){
+  var map = {};
+  txns.forEach(function(t){
+    var norm = normalizeMerchant(t.desc);
+    var key = norm.key;
+    if (!map[key]){
+      map[key] = { key:key, name:norm.name, category:norm.category, known:norm.known, charges:[], excludedReason: exclusionFor(t.desc.toUpperCase(), t.cat) };
+    }
+    map[key].charges.push({ date:t.date, amount:t.amount, raw:t.desc });
+    if (!map[key].excludedReason) map[key].excludedReason = exclusionFor(t.desc.toUpperCase(), t.cat);
+  });
+  var groups = [];
+  for (var k in map){
+    var g = map[k];
+    if (g.charges.length === 1){
+      var span = Math.round((fileMax - fileMin)/86400000);
+      var amt = g.charges[0].amount;
+      if (!(span >= 300 && (g.known || amt >= 40))) continue;
+    }
+    if (g.charges.length === 2){
+      var gap = Math.abs((g.charges[1].date - g.charges[0].date)/86400000);
+      var similar = Math.abs(g.charges[0].amount - g.charges[1].amount) <= Math.max(2, g.charges[0].amount*0.6);
+      if (!(gap >= 5 && gap <= 400 && (similar || g.known))) continue;
+    }
+    analyzeGroup(g, fileMin, fileMax);
+    groups.push(g);
+  }
+  /* Overlapping services in the same category */
+  var byCat = {};
+  groups.forEach(function(g){
+    if (g.ended || g.excludedReason) return;
+    if (["Streaming","Music","Gaming","News","Meal Kits"].indexOf(g.category) === -1) return;
+    (byCat[g.category] = byCat[g.category] || []).push(g);
+  });
+  for (var cat in byCat){
+    var list = byCat[cat].slice().sort(function(a,b){ return b.yearly - a.yearly; });
+    for (var i=1;i<list.length;i++){
+      (function(g, primary){
+        var has = g.flags.some(function(f){ return f.kind === "Overlapping services"; });
+        if (!has){
+          g.flags.push({ type:"leak", kind:"Overlapping services", impact: g.yearly,
+            label:"Overlaps with " + primary.name,
+            detail: "You pay for both " + primary.name + " and " + g.name + " (" + cat + "). Plenty of people keep two on purpose. The flag is here so the overlap is a decision, not a default. Cancelling " + g.name + " would save about " + fmtMoney(g.yearly) + " per year." });
+        }
+      })(list[i], list[0]);
+    }
+  }
+  groups.sort(function(a,b){ return b.yearly - a.yearly; });
+  return groups;
+}
+function isIncluded(g){
+  if (state.includeOverride.hasOwnProperty(g.key)) return state.includeOverride[g.key];
+  return !g.excludedReason;
+}
+function activeIncluded(){
+  return state.groups.filter(function(g){ return isIncluded(g) && !g.ended; });
+}
+function leakFlags(){
+  var out = [];
+  activeIncluded().forEach(function(g){
+    g.flags.forEach(function(f){
+      if (f.type === "leak") out.push({ group:g, flag:f });
+    });
+  });
+  /* Stopped billing merchants still deserve one review card if they were pricey */
+  out.sort(function(a,b){ return (b.flag.impact || 0) - (a.flag.impact || 0); });
+  return out;
+}
+
+/* ---------- Rendering ---------- */
+function renderStats(){
+  var act = activeIncluded();
+  var monthly = act.reduce(function(a,g){ return a + g.monthlyEq; }, 0);
+  var leaks = leakFlags();
+  var savings = leaks.reduce(function(a,l){ return a + (l.flag.impact || 0); }, 0);
+  $("statMonthly").textContent = fmtMoney(monthly);
+  $("statYearly").textContent = fmtMoney(monthly*12);
+  $("statCount").textContent = act.length;
+  $("statCountSub").textContent = act.length === 1 ? "One merchant billing on a repeating cycle" : act.length + " merchants billing on a repeating cycle";
+  $("statSavings").textContent = fmtMoney(savings) + "/yr";
+  renderLeaks(leaks);
+  renderChart(act);
+  renderPlan(monthly);
+}
+function renderLeaks(leaks){
+  var box = $("leakCards");
+  box.innerHTML = "";
+  if (!leaks.length){
+    var d = document.createElement("div");
+    d.className = "empty-note";
+    d.textContent = "No leaks flagged. No price increases, converted trials, double billing, or overlapping categories were detected in the included subscriptions. That is a clean file, or the file is short enough that patterns have not had time to show up.";
+    box.appendChild(d);
+    return;
+  }
+  leaks.slice(0, 9).forEach(function(item){
+    var g = item.group, f = item.flag;
+    var card = document.createElement("article");
+    card.className = "leak";
+    var kindClass = f.kind === "Price increase" ? "" : (f.kind === "Overlapping services" ? "green" : "red");
+    card.innerHTML = '<div class="top"><span class="kind ' + kindClass + '"></span><span class="impact"></span></div><h3></h3><p></p>';
+    card.querySelector(".kind").textContent = f.kind;
+    var imp = card.querySelector(".impact");
+    imp.textContent = fmtMoney(f.impact || 0) + "/yr";
+    var small = document.createElement("small");
+    small.textContent = "yearly impact";
+    imp.appendChild(small);
+    card.querySelector("h3").textContent = g.name + " - " + f.label;
+    card.querySelector("p").textContent = f.detail;
+    box.appendChild(card);
+  });
+}
+function renderChart(act){
+  var byMonth = {};
+  act.forEach(function(g){
+    g.charges.forEach(function(c){
+      var key = c.date.getFullYear() + "-" + String(c.date.getMonth()+1).padStart(2,"0");
+      byMonth[key] = (byMonth[key] || 0) + c.amount;
+    });
+  });
+  var keys = Object.keys(byMonth).sort();
+  var host = $("chartSvg");
+  host.innerHTML = "";
+  if (keys.length < 2){
+    host.innerHTML = '<p class="empty-note">Not enough months in this file to chart a trend.</p>';
+    $("chartLegend").textContent = "";
+    return;
+  }
+  var max = Math.max.apply(null, keys.map(function(k){ return byMonth[k]; }));
+  var W = 960, H = 260, base = 218, top = 18, gap = 6;
+  var bw = Math.min(64, (W - 40) / keys.length - gap);
+  var step = (W - 40) / keys.length;
+  var svgNS = "http://www.w3.org/2000/svg";
+  var svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Bar chart of recurring spend per month");
+  function el(tag, attrs, text){
+    var e = document.createElementNS(svgNS, tag);
+    for (var a in attrs) e.setAttribute(a, attrs[a]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e); return e;
+  }
+  el("line", { x1:20, y1:base, x2:W-20, y2:base, stroke:"#2e425e", "stroke-width":1 });
+  keys.forEach(function(k, i){
+    var v = byMonth[k];
+    var h = Math.max(3, (v / (max || 1)) * (base - top));
+    var x = 20 + i*step + (step - bw)/2;
+    el("rect", { x:x, y:base-h, width:bw, height:h, rx:4, fill: i === keys.length-1 ? "#34c47c" : "#2b5ea7" });
+    el("text", { x:x+bw/2, y:base-h-7, "text-anchor":"middle", fill:"#e8eff7", "font-size":"12", "font-weight":"700" }, fmtMoney(v));
+    var parts = k.split("-");
+    var label = new Date(+parts[0], +parts[1]-1, 1).toLocaleDateString("en-US",{month:"short"});
+    if (keys.length <= 14 || i % 2 === 0){
+      el("text", { x:x+bw/2, y:base+18, "text-anchor":"middle", fill:"#a9bed4", "font-size":"11" }, label);
+    }
+    el("text", { x:x+bw/2, y:base+33, "text-anchor":"middle", fill:"#8fa6bf", "font-size":"10" }, parts[0]);
+  });
+  host.appendChild(svg);
+  var first = byMonth[keys[0]], last = byMonth[keys[keys.length-1]];
+  var trend = last - first;
+  $("chartLegend").textContent = "First month shown: " + fmtMoney(first) + ". Most recent month: " + fmtMoney(last) + ". Change: " + (trend >= 0 ? "up " : "down ") + fmtMoney(Math.abs(trend)) + " per month across the file. Partial months at the edges can look low.";
+}
+function flagHtml(g){
+  var html = "";
+  g.flags.forEach(function(f){
+    var cls = f.type === "leak" ? (f.kind === "Price increase" ? "" : "red") : (f.type === "grey" ? "grey" : "green");
+    html += '<span class="flag ' + cls + '">' + escapeHtml(f.label) + "</span>";
+  });
+  if (g.excludedReason) html += '<span class="flag grey">Excluded: ' + escapeHtml(g.excludedReason) + "</span>";
+  if (g.ended) html += '<span class="flag grey">Not in totals</span>';
+  return html || '<span style="color:var(--muted2)">No flags</span>';
+}
+function escapeHtml(s){
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function renderTable(){
+  var showExcluded = $("showExcluded").checked;
+  var q = $("searchBox").value.trim().toLowerCase();
+  var rows = state.groups.filter(function(g){
+    if (!showExcluded && g.excludedReason && !isIncluded(g)) return false;
+    if (q && g.name.toLowerCase().indexOf(q) === -1) return false;
+    return true;
+  });
+  var key = state.sortKey, dir = state.sortDir;
+  rows.sort(function(a,b){
+    var va, vb;
+    switch(key){
+      case "name": va = a.name.toLowerCase(); vb = b.name.toLowerCase(); break;
+      case "category": va = a.category; vb = b.category; break;
+      case "cadence": va = a.cadenceDays; vb = b.cadenceDays; break;
+      case "amount": va = a.latestAmount; vb = b.latestAmount; break;
+      case "monthly": va = a.monthlyEq; vb = b.monthlyEq; break;
+      case "yearly": va = a.yearly; vb = b.yearly; break;
+      case "last": va = a.lastDate.getTime(); vb = b.lastDate.getTime(); break;
+      case "next": va = a.nextExpected.getTime(); vb = b.nextExpected.getTime(); break;
+      case "count": va = a.count; vb = b.count; break;
+      default: va = a.yearly; vb = b.yearly;
+    }
+    if (va < vb) return -1*dir;
+    if (va > vb) return 1*dir;
+    return 0;
+  });
+  document.querySelectorAll("#subTable thead th").forEach(function(th){
+    var b = th.querySelector("[data-sortbtn]");
+    if (!b) return;
+    if (b.getAttribute("data-sortbtn") === key) th.setAttribute("aria-sort", dir === 1 ? "ascending" : "descending");
+    else th.removeAttribute("aria-sort");
+  });
+  var tbody = $("tableBody");
+  tbody.innerHTML = "";
+  $("tableEmpty").classList.toggle("hidden", rows.length > 0);
+  rows.forEach(function(g){
+    var tr = document.createElement("tr");
+    tr.className = "mainrow" + (!isIncluded(g) ? " excluded-row" : "");
+    var decision = state.decisions[g.key] || "undecided";
+    var included = isIncluded(g);
+    tr.innerHTML =
+      '<td><div class="merchant-name"></div><div class="merchant-raw"></div>' +
+      '<button type="button" class="btn small" data-act="expand" aria-expanded="false" style="margin-top:6px">Charge history</button></td>' +
+      "<td></td><td></td>" +
+      '<td class="money"></td><td class="money"></td><td class="money"></td>' +
+      "<td></td>" +
+      '<td class="col-next"></td><td class="col-count"></td>' +
+      "<td></td>";
+    tr.children[0].querySelector(".merchant-name").textContent = g.name;
+    tr.children[0].querySelector(".merchant-raw").textContent = g.charges[g.charges.length-1].raw;
+    tr.children[1].textContent = g.category;
+    tr.children[2].textContent = g.cadence;
+    tr.children[3].textContent = fmtMoney(g.latestAmount);
+    tr.children[4].textContent = fmtMoney(g.monthlyEq);
+    tr.children[5].textContent = fmtMoney(g.yearly);
+    tr.children[6].textContent = fmtDate(g.lastDate);
+    tr.children[7].textContent = g.ended ? "Stopped" : fmtDate(g.nextExpected);
+    tr.children[8].textContent = g.count;
+    var last = tr.children[9];
+    var flagsDiv = document.createElement("div");
+    flagsDiv.innerHTML = flagHtml(g);
+    last.appendChild(flagsDiv);
+    var incBtn = document.createElement("button");
+    incBtn.type = "button";
+    incBtn.className = "btn small" + (included ? " active-toggle" : "");
+    incBtn.textContent = included ? "Included in totals" : "Excluded, tap to include";
+    incBtn.setAttribute("data-act", "toggle-include");
+    incBtn.setAttribute("aria-pressed", included ? "true" : "false");
+    last.appendChild(incBtn);
+    var seg = document.createElement("div");
+    seg.className = "seg";
+    seg.style.marginTop = "8px";
+    seg.setAttribute("role", "group");
+    seg.setAttribute("aria-label", "Decision for " + g.name);
+    ["keep","undecided","cancel"].forEach(function(opt){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = opt.charAt(0).toUpperCase() + opt.slice(1);
+      b.setAttribute("data-act", "decide");
+      b.setAttribute("data-value", opt);
+      b.setAttribute("aria-pressed", decision === opt ? "true" : "false");
+      if (decision === opt && opt === "cancel") b.className = "cancel-on";
+      if (decision === opt && opt === "keep") b.className = "keep-on";
+      seg.appendChild(b);
+    });
+    last.appendChild(seg);
+    tr.querySelector('[data-act="expand"]').addEventListener("click", function(){
+      toggleExpand(g, tr, this);
+    });
+    incBtn.addEventListener("click", function(){
+      state.includeOverride[g.key] = !isIncluded(g);
+      renderStats(); renderTable();
+    });
+    seg.querySelectorAll("button").forEach(function(b){
+      b.addEventListener("click", function(){
+        state.decisions[g.key] = b.getAttribute("data-value");
+        renderTable(); renderPlan();
+      });
+    });
+    tbody.appendChild(tr);
+    if (state.expanded[g.key]){
+      tbody.appendChild(detailRow(g));
+      var eb = tr.querySelector('[data-act="expand"]');
+      eb.setAttribute("aria-expanded", "true");
+      eb.textContent = "Hide history";
+    }
+  });
+}
+function detailRow(g){
+  var tr = document.createElement("tr");
+  tr.className = "detailrow";
+  var td = document.createElement("td");
+  td.colSpan = 10;
+  var h = document.createElement("h4");
+  h.textContent = "Every charge from " + g.name + " (" + g.count + " charges, " + fmtMoney(g.totalCharged) + " total in this file)";
+  td.appendChild(h);
+  var ul = document.createElement("ul");
+  ul.className = "history";
+  g.charges.slice().reverse().forEach(function(c){
+    var li = document.createElement("li");
+    var left = document.createElement("span");
+    left.textContent = fmtDate(c.date);
+    var raw = document.createElement("span");
+    raw.className = "raw"; raw.textContent = c.raw;
+    left.appendChild(document.createElement("br"));
+    left.appendChild(raw);
+    var amt = document.createElement("strong");
+    amt.textContent = fmtMoney(c.amount);
+    li.appendChild(left); li.appendChild(amt);
+    ul.appendChild(li);
+  });
+  td.appendChild(ul);
+  tr.appendChild(td);
+  return tr;
+}
+function toggleExpand(g, tr, btn){
+  var open = !!state.expanded[g.key];
+  state.expanded[g.key] = !open;
+  renderTable();
+}
+function renderPlan(){
+  var act = activeIncluded();
+  var cancel = act.filter(function(g){ return state.decisions[g.key] === "cancel"; });
+  var undecided = act.filter(function(g){ return !state.decisions[g.key] || state.decisions[g.key] === "undecided"; });
+  var save = cancel.reduce(function(a,g){ return a + g.yearly; }, 0);
+  $("planCancelCount").textContent = cancel.length;
+  $("planCancelSave").textContent = fmtMoney(save) + "/yr";
+  $("planCancelSaveSub").textContent = fmtMoney(save/12) + " per month";
+  $("planUndecided").textContent = undecided.length;
+  var monthly = act.reduce(function(a,g){ return a + g.monthlyEq; }, 0);
+  var leaks = leakFlags();
+  var lines = [];
+  lines.push("Subscription review" + (state.isSample ? " (sample data)" : ""));
+  lines.push("Recurring cost: " + fmtMoney(monthly) + " per month, " + fmtMoney(monthly*12) + " per year across " + act.length + " active subscriptions.");
+  if (leaks.length){
+    lines.push("");
+    lines.push("Flagged for review:");
+    leaks.slice(0, 8).forEach(function(l){
+      lines.push("- " + l.group.name + ": " + l.flag.label + " (" + fmtMoney(l.flag.impact || 0) + "/yr impact)");
+    });
+  }
+  if (cancel.length){
+    lines.push("");
+    lines.push("Plan to cancel (saves " + fmtMoney(save) + " per year):");
+    cancel.forEach(function(g){ lines.push("- " + g.name + ": " + fmtMoney(g.yearly) + "/yr, last charged " + fmtDate(g.lastDate)); });
+  }
+  var keep = act.filter(function(g){ return state.decisions[g.key] === "keep"; });
+  if (keep.length){
+    lines.push("");
+    lines.push("Keeping:");
+    keep.forEach(function(g){ lines.push("- " + g.name + ": " + fmtMoney(g.yearly) + "/yr"); });
+  }
+  if (undecided.length){
+    lines.push("");
+    lines.push("Still undecided: " + undecided.map(function(g){ return g.name; }).join(", ") + ".");
+  }
+  $("summaryText").value = lines.join("\n");
+}
+</script>
+<script>
+"use strict";
+/* ---------- File processing ---------- */
+function showError(msg){
+  $("errorText").textContent = msg;
+  $("errorBox").classList.add("show");
+  $("results").classList.add("hidden");
+  $("detectedBox").classList.remove("show");
+}
+function clearError(){ $("errorBox").classList.remove("show"); }
+function processText(text, fileName, isSample){
+  clearError();
+  if (!text || text.trim().length < 10){ showError("The file looks empty. Export a statement with transactions in it and try again."); return; }
+  var delim = sniffDelimiter(text);
+  var rows = parseCSV(text, delim);
+  if (rows.length < 3){ showError("Only " + rows.length + " rows were found. A statement export should have a header row plus many transaction rows."); return; }
+  var headerIdx = -1, cols = null;
+  for (var i=0;i<Math.min(5, rows.length);i++){
+    var c = detectColumns(rows[i]);
+    if (c){ headerIdx = i; cols = c; break; }
+  }
+  if (!cols){
+    showError("No date, description, and amount columns could be matched in the header row. The first row found was: " + rows[0].join(" | ").slice(0, 220));
+    return;
+  }
+  var txns = [], skipped = 0;
+  for (var r = headerIdx+1; r < rows.length; r++){
+    var row = rows[r];
+    var date = parseDateValue(row[cols.date]);
+    var desc = (row[cols.desc] || "").trim();
+    if (!date || !desc){ skipped++; continue; }
+    var amount = null;
+    if (cols.debit !== -1 && row[cols.debit] !== undefined && String(row[cols.debit]).trim() !== ""){
+      var dv = parseAmountValue(row[cols.debit]);
+      if (dv !== null) amount = Math.abs(dv);
+    }
+    if (amount === null && cols.amount !== -1){
+      var av = parseAmountValue(row[cols.amount]);
+      if (av !== null) amount = Math.abs(av);
+    }
+    if (amount === null){ skipped++; continue; }
+    var cat = cols.cat !== -1 ? (row[cols.cat] || "") : "";
+    /* Skip pure credits and income rows in split column files */
+    if (cols.debit !== -1 && cols.credit !== -1 && amount === 0) { skipped++; continue; }
+    if (cols.debit !== -1 && (row[cols.debit] === undefined || String(row[cols.debit]).trim() === "") && cols.credit !== -1 && String(row[cols.credit] || "").trim() !== ""){ skipped++; continue; }
+    txns.push({ date: date, desc: desc, amount: amount, cat: cat });
+  }
+  if (txns.length < 4){
+    showError("Only " + txns.length + " usable transactions were parsed, which is too few to detect recurring patterns. Check that the date format in the file is a standard one like 2026-01-15 or 01/15/2026.");
+    return;
+  }
+  txns.sort(function(a,b){ return a.date - b.date; });
+  var fileMin = txns[0].date, fileMax = txns[txns.length-1].date;
+  var groups = buildGroups(txns, fileMin, fileMax);
+  state.groups = groups;
+  state.fileMin = fileMin; state.fileMax = fileMax;
+  state.txnCount = txns.length;
+  state.decisions = {}; state.includeOverride = {}; state.expanded = {};
+  state.isSample = !!isSample;
+  $("sampleNote").classList.toggle("show", !!isSample);
+  $("clearBtn").classList.remove("hidden");
+  var delimName = delim === "," ? "comma" : (delim === ";" ? "semicolon" : "tab");
+  var usedCols = [];
+  usedCols.push("date: " + cols.headers[cols.date]);
+  usedCols.push("description: " + cols.headers[cols.desc]);
+  if (cols.amount !== -1) usedCols.push("amount: " + cols.headers[cols.amount]);
+  if (cols.debit !== -1) usedCols.push("debit: " + cols.headers[cols.debit]);
+  if (cols.cat !== -1) usedCols.push("category: " + cols.headers[cols.cat]);
+  $("dFile").textContent = fileName + " (" + delimName + " separated)";
+  $("dCols").textContent = usedCols.join(", ");
+  $("dRange").textContent = fmtDate(fileMin) + " to " + fmtDate(fileMax);
+  $("dCount").textContent = txns.length + (skipped ? " (" + skipped + " rows skipped)" : "");
+  $("dGroups").textContent = groups.length;
+  $("detectedBox").classList.add("show");
+  $("results").classList.remove("hidden");
+  if (!groups.length){
+    showError("The file parsed fine, but no recurring merchants were detected. Recurring means the same merchant charging at least twice on a repeating cycle, or once in a long file for a possible annual plan. A longer date range usually helps.");
+    $("detectedBox").classList.add("show");
+    return;
+  }
+  renderStats();
+  renderTable();
+  $("results").scrollIntoView({ behavior:"smooth", block:"start" });
+}
+
+/* ---------- Sample data ---------- */
+function csvEscape(v){
+  var s = String(v);
+  if (/[",\n]/.test(s)) return '"' + s.replace(/"/g,'""') + '"';
+  return s;
+}
+function buildSampleCSV(){
+  var rows = [["Date","Description","Amount","Category"]];
+  function add(y, m, d, desc, amt, cat){
+    var ds = y + "-" + String(m).padStart(2,"0") + "-" + String(d).padStart(2,"0");
+    rows.push([ds, desc, parseFloat(amt).toFixed(2), cat || ""]);
+  }
+  var m;
+  for (m=1; m<=12; m++){
+    add(2026, m, 15, "EMPLOYER PAYROLL DIRECT DEP", "2450.00", "Payroll");
+    add(2026, m, 2, "NETFLIX.COM 866-579-7172 CA", m <= 8 ? "-15.49" : "-17.99", "Entertainment");
+    add(2026, m, 5, "HULU 877-824-4858 CA", "-7.99", "Entertainment");
+    add(2026, m, 9, "DISNEY PLUS 888-905-7888", "-13.99", "Entertainment");
+    add(2026, m, 11, "SPOTIFY USA 877-778-1161", "-11.99", "Entertainment");
+    add(2026, m, 3, "APL*ICLOUD STORAGE 800-275-2273", "-2.99", "Software");
+    add(2026, m, 18, "ADOBE *CREATIVE CLOUD 800-833-6687", "-59.99", "Software");
+    add(2026, m, 22, "PLANET FITNESS 504-555-0182", "-24.99", "Fitness");
+    add(2026, m, 7, "NYTIMES *DIGITAL 800-591-9233", m <= 6 ? "-4.00" : "-4.00", "News");
+    var util = [96, 88, 92, 104, 121, 138, 146, 142, 128, 112, 99, 94][m-1];
+    add(2026, m, 25, "ENTERGY LOUISIANA UTIL PAY", "-" + util + ".00", "Utilities");
+    add(2026, m, 6, "KROGER #442 FUEL AND GROCERY", "-" + (118 + (m*7)%43) + ".50", "Groceries");
+    add(2026, m, 13, "SHELL OIL 57442 BATON ROUGE LA", "-" + (38 + (m*3)%14) + ".25", "Gas");
+    add(2026, m, 19, "CHIPOTLE 2214 BATON ROUGE LA", "-12.40", "Dining");
+    add(2026, m, 27, "CAPITAL ONE AUTOPAY PAYMENT", "-412.00", "Payment");
+    if (m >= 6) add(2026, m, 14, "OPENAI *CHATGPT SUB 415-555-0132", "-20.00", "Software");
+    if (m <= 5) add(2026, m, 21, "DOLLAR SHAVE CLUB 310-555-0177", "-9.00", "Personal Care");
+  }
+  add(2026, 2, 10, "AMZN PRIME *ANNUAL MEMBERSHIP", "-139.00", "Shopping");
+  add(2026, 10, 4, "AUDIBLE *TRIAL 888-283-5051", "0.00", "Entertainment");
+  add(2026, 11, 4, "AUDIBLE *MEMBERSHIP 888-283-5051", "-14.95", "Entertainment");
+  add(2026, 12, 4, "AUDIBLE *MEMBERSHIP 888-283-5051", "-14.95", "Entertainment");
+  add(2026, 9, 12, "HULU 877-824-4858 CA", "-7.99", "Entertainment");
+  return rows.map(function(r){ return r.map(csvEscape).join(","); }).join("\n");
+}
+
+/* ---------- Events ---------- */
+var dz = $("dropzone");
+$("pickBtn").addEventListener("click", function(){ $("fileInput").click(); });
+$("fileInput").addEventListener("change", function(){
+  var f = this.files && this.files[0];
+  if (f) readFile(f);
+  this.value = "";
+});
+function readFile(f){
+  var reader = new FileReader();
+  reader.onload = function(){ processText(String(reader.result || ""), f.name, false); };
+  reader.onerror = function(){ showError("The browser could not read that file. Try exporting it again as CSV."); };
+  reader.readAsText(f);
+}
+["dragenter","dragover"].forEach(function(ev){
+  dz.addEventListener(ev, function(e){ e.preventDefault(); dz.classList.add("drag"); });
+});
+["dragleave","drop"].forEach(function(ev){
+  dz.addEventListener(ev, function(e){ e.preventDefault(); dz.classList.remove("drag"); });
+});
+dz.addEventListener("drop", function(e){
+  var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) readFile(f);
+});
+$("sampleBtn").addEventListener("click", function(){
+  processText(buildSampleCSV(), "sample-statement.csv", true);
+});
+$("clearBtn").addEventListener("click", function(){
+  state.groups = []; state.decisions = {}; state.includeOverride = {}; state.expanded = {};
+  $("results").classList.add("hidden");
+  $("detectedBox").classList.remove("show");
+  $("sampleNote").classList.remove("show");
+  $("clearBtn").classList.add("hidden");
+  clearError();
+  window.scrollTo({ top:0, behavior:"smooth" });
+});
+$("showExcluded").addEventListener("change", renderTable);
+$("searchBox").addEventListener("input", renderTable);
+document.querySelectorAll("[data-sortbtn]").forEach(function(btn){
+  btn.addEventListener("click", function(){
+    var k = btn.getAttribute("data-sortbtn");
+    if (state.sortKey === k) state.sortDir = state.sortDir * -1;
+    else { state.sortKey = k; state.sortDir = k === "name" || k === "category" ? 1 : -1; }
+    renderTable();
+  });
+});
+$("copyBtn").addEventListener("click", function(){
+  var text = $("summaryText").value;
+  function done(){ $("copyStatus").textContent = "Copied."; setTimeout(function(){ $("copyStatus").textContent = ""; }, 3000); }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, function(){
+      $("summaryText").select(); document.execCommand("copy"); done();
+    });
+  } else {
+    $("summaryText").select(); document.execCommand("copy"); done();
+  }
+});
+</script>
+</body>
+</html>
